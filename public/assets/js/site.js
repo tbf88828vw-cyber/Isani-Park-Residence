@@ -203,7 +203,7 @@
   })();
 
   // ---------- catalog ----------
-  var APTS = D.apartments.map(function (a) { return { id: a[0], floor: a[1], rooms: a[2], area: a[3], inner: a[4], summer: a[5], plan: !!a[6], ratio: a[7], pos: a[8], t3d: a[9] || null, sold: !!a[10], mir: !!a[11] }; });
+  var APTS = D.apartments.map(function (a) { return { id: a[0], floor: a[1], rooms: a[2], area: a[3], inner: a[4], summer: a[5], plan: !!a[6], ratio: a[7], pos: a[8], t3d: a[9] || null, sold: !!a[10], mir: !!a[11], reserved: !!a[12] }; });
   var byId = {}; APTS.forEach(function (a) { byId[a.id] = a; });
   var list = $('[data-apt-list]');
   var cards = {}; $$('[data-apt]', list).forEach(function (li) { cards[li.getAttribute('data-apt')] = li; });
@@ -397,7 +397,8 @@
     $('[data-apt-sub]', dlg).textContent = fmt(T.modal.subtitle, { floor: a.floor, rooms: c.roomsLabel[a.rooms] });
     $('[data-apt-area]', dlg).textContent = area(a.area);
     $('[data-apt-sold]', dlg).hidden = !a.sold;
-    $('[data-apt-request]', dlg).textContent = a.sold ? T.modal.soldCta : T.modal.request;
+    var rsv = $('[data-apt-reserved]', dlg); if (rsv) rsv.hidden = !a.reserved;
+    $('[data-apt-request]', dlg).textContent = (a.sold || a.reserved) ? T.modal.soldCta : T.modal.request;
     var rows = [[c.apartment, c.no + ' ' + a.id], [c.floor, fmt(c.floorShort, { n: a.floor })], [c.rooms, c.roomsLabel[a.rooms]], [c.total, area(a.area)], [c.interior, area(a.inner)], [c.summer + ' (' + c.summerHint + ')', area(a.summer)]];
     var specs = $('[data-apt-specs]', dlg); specs.textContent = '';
     rows.forEach(function (r) { var d = document.createElement('div'); var dt = document.createElement('dt'); dt.textContent = r[0]; var dd = document.createElement('dd'); dd.textContent = r[1]; d.appendChild(dt); d.appendChild(dd); specs.appendChild(d); });
@@ -548,7 +549,7 @@
     keepY = null;
     dlg.close();
     history.replaceState(null, '', '#contact');
-    if (!byId[id] || !byId[id].sold) selectApartment(id);
+    if (!byId[id] || !(byId[id].sold || byId[id].reserved)) selectApartment(id);
     goToForm();
   });
   list.addEventListener('click', function (e) {
@@ -584,7 +585,7 @@
     var byFloor = {}; APTS.forEach(function (a) { (byFloor[a.floor] = byFloor[a.floor] || []).push(a); });
     Object.keys(byFloor).forEach(function (f) { byFloor[f].sort(function (a, b) { return a.pos - b.pos; }); });
     var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
-    function aptLabel(a) { return T.catalog.apartment + ' ' + T.catalog.no + ' ' + a.id + ' · ' + T.catalog.roomsLabel[a.rooms] + ' · ' + area(a.area) + (a.sold ? ' · ' + T.catalog.sold : ''); }
+    function aptLabel(a) { return T.catalog.apartment + ' ' + T.catalog.no + ' ' + a.id + ' · ' + T.catalog.roomsLabel[a.rooms] + ' · ' + area(a.area) + (a.sold ? ' · ' + T.catalog.sold : a.reserved ? ' · ' + T.catalog.reserved : ''); }
     function showTip(el, box, text, e) {
       if (!fine) return;
       var r = box.getBoundingClientRect();
@@ -649,7 +650,7 @@
         var pts = shapes[a.pos]; if (!pts) return;
         var link = document.createElementNS(NS, 'a');
         link.setAttribute('href', '#apt-' + a.id); link.setAttribute('data-open-apt', a.id);
-        link.setAttribute('class', 'pk-apt pk-apt--r' + a.rooms + (a.sold ? ' pk-apt--sold' : '')); link.setAttribute('aria-label', aptLabel(a));
+        link.setAttribute('class', 'pk-apt pk-apt--r' + a.rooms + (a.sold ? ' pk-apt--sold' : a.reserved ? ' pk-apt--reserved' : '')); link.setAttribute('aria-label', aptLabel(a));
         var poly = document.createElementNS(NS, 'polygon');
         poly.setAttribute('points', pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
         var cx = 0, cy = 0; pts.forEach(function (p) { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
@@ -662,10 +663,10 @@
         link.addEventListener('click', function () { tip2.hidden = true; track('picker_select', { apartment_id: a.id, apartment_floor: a.floor }); });
         svg.appendChild(link);
         var li = document.createElement('li'), btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'chip-btn' + (a.sold ? ' chip-btn--sold' : ''); btn.setAttribute('data-open-apt', a.id);
+        btn.type = 'button'; btn.className = 'chip-btn' + (a.sold ? ' chip-btn--sold' : a.reserved ? ' chip-btn--reserved' : ''); btn.setAttribute('data-open-apt', a.id);
         btn.innerHTML = '<b></b><span></span>';
         btn.firstChild.textContent = T.catalog.no + ' ' + a.id;
-        btn.lastChild.textContent = T.catalog.roomsLabel[a.rooms] + ' · ' + area(a.area) + (a.sold ? ' · ' + T.catalog.sold : '');
+        btn.lastChild.textContent = T.catalog.roomsLabel[a.rooms] + ' · ' + area(a.area) + (a.sold ? ' · ' + T.catalog.sold : a.reserved ? ' · ' + T.catalog.reserved : '');
         li.appendChild(btn); list.appendChild(li);
       });
       buildFlat(apts, shapes, fid);
@@ -692,7 +693,7 @@
           var pts = shapes[a.pos]; if (!pts) return;
           var cx = 0, cy = 0; pts.forEach(function (p) { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
           if (cx < r[0] || cx >= r[1]) return;
-          var g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'pk-apt pk-apt--r' + a.rooms + (a.sold ? ' pk-apt--sold' : '')); g.setAttribute('data-open-apt', a.id);
+          var g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'pk-apt pk-apt--r' + a.rooms + (a.sold ? ' pk-apt--sold' : a.reserved ? ' pk-apt--reserved' : '')); g.setAttribute('data-open-apt', a.id);
           var poly = document.createElementNS(NS, 'polygon'); poly.setAttribute('points', pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
           var t = document.createElementNS(NS, 'g'); t.setAttribute('class', 'pk-apt__tag');
           var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', 54);
@@ -1090,7 +1091,7 @@
         [c.total, function (a) { return area(a.area); }],
         [c.interior, function (a) { return area(a.inner); }],
         [c.summer, function (a) { return area(a.summer); }],
-        [C.status, function (a) { return a.sold ? c.sold : C.available; }]
+        [C.status, function (a) { return a.sold ? c.sold : a.reserved ? c.reserved : C.available; }]
       ];
       rows.forEach(function (r) {
         var tr = document.createElement('tr'); var th = cell('th', r[0]); th.scope = 'row'; tr.appendChild(th);
@@ -1113,7 +1114,7 @@
     cdlg.addEventListener('click', function (e) { if (e.target === cdlg) cdlg.close(); });
     $('[data-cmp-request]', cdlg).addEventListener('click', function (e) {
       e.preventDefault(); cdlg.close();
-      var free = sel.filter(function (id) { return !byId[id].sold; });
+      var free = sel.filter(function (id) { return !(byId[id].sold || byId[id].reserved); });
       if (free.length) selectApartment(free[0]);
       var cm = lf.elements.comment; var line = C.commentPrefix + ' ' + sel.map(function (id) { return T.catalog.no + ' ' + id; }).join(', ');
       if (cm && cm.value.indexOf(line) < 0) { cm.value = (cm.value ? cm.value + '\n' : '') + line; cm.dispatchEvent(new Event('input', { bubbles: true })); }

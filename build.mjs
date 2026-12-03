@@ -28,11 +28,26 @@ function typo(v) {
   return v;
 }
 const I18N = Object.fromEntries(LANGS.map((l) => [l, typo(read(`src/i18n/${l}.json`))]));
+// "reserved" status texts (used unless a language file defines its own keys)
+const RESERVED_TXT = {
+  ka: { label: 'დარეზერვებული', note: 'ეს ბინა დარეზერვებულია. მენეჯერი დაგეხმარებათ მსგავსი ბინის შერჩევაში.' },
+  en: { label: 'Reserved', note: 'This apartment is reserved. Our sales team will help you find a similar one.' },
+  ru: { label: 'Забронирована', note: 'Эта квартира забронирована. Менеджер поможет подобрать похожую.' },
+};
+for (const l of LANGS) {
+  const r = typo(RESERVED_TXT[l] || RESERVED_TXT.en);
+  const t = I18N[l];
+  t.catalog.reserved ??= r.label;
+  t.modal.reservedNote ??= r.note;
+  t.picker.legend.reserved ??= r.label;
+}
 const media = read('src/data/media.json');
 const logo = read('src/data/logo.json');
 const aptsSrc = read('src/data/apartments.source.json');
 const floormap = read('src/data/floormap.json');
-const SOLD = new Set(read('src/data/status.json').sold);
+const STATUS = read('src/data/status.json');
+const SOLD = new Set(STATUS.sold || []);
+const RESERVED = new Set(STATUS.reserved || []);
 const nearby = read('src/data/nearby.json').items;
 const SCRIPT = read('src/data/script.json');
 const construction = read('src/data/construction.json');
@@ -77,7 +92,7 @@ const absUrl = (lang, sub = '') => SITE ? `${SITE}/${lang}/${sub ? sub + '/' : '
 // ---------- data ----------
 const apartments = aptsSrc.map((a) => ({
   id: a.id, floor: a.floor, rooms: a.rooms, area: a.area, inner: a.inner, summer: a.summer,
-  plan: Boolean(a.planRatio), ratio: a.planRatio || 1.35, sold: SOLD.has(a.id),
+  plan: Boolean(a.planRatio), ratio: a.planRatio || 1.35, sold: SOLD.has(a.id), reserved: RESERVED.has(a.id) && !SOLD.has(a.id),
 })).sort((a, b) => a.floor - b.floor || a.id - b.id);
 
 // ---------- SVG marks ----------
@@ -470,7 +485,7 @@ function picker(t, lang) {
         </div>
         <div class="pkflat" data-pk-flat aria-hidden="true"></div>
         <p class="picker__hint">${esc(p.hintFloor)}</p>
-        <ul class="pk-legend" aria-label="${esc(p.legend.available)} / ${esc(p.legend.sold)}"><li><i class="pk-legend__dot pk-legend__dot--free" aria-hidden="true"></i>${esc(p.legend.available)}</li><li><i class="pk-legend__dot pk-legend__dot--sold" aria-hidden="true"></i>${esc(p.legend.sold)}</li></ul>
+        <ul class="pk-legend" aria-label="${esc(p.legend.available)}${apartments.some((x) => x.reserved) ? ' / ' + esc(p.legend.reserved) : ''} / ${esc(p.legend.sold)}"><li><i class="pk-legend__dot pk-legend__dot--free" aria-hidden="true"></i>${esc(p.legend.available)}</li>${apartments.some((x) => x.reserved) ? `<li><i class="pk-legend__dot pk-legend__dot--reserved" aria-hidden="true"></i>${esc(p.legend.reserved)}</li>` : ''}<li><i class="pk-legend__dot pk-legend__dot--sold" aria-hidden="true"></i>${esc(p.legend.sold)}</li></ul>
         <ul class="picker__list" data-pk-list aria-label="${esc(p.listLabel)}"></ul>
       </div>
     </div>
@@ -484,7 +499,7 @@ function aptCard(a, t, lang, i) {
   const img = a.plan
     ? `<img src="../assets/plans/img/apt-${a.id}-${PREVIEW ? 1000 : 440}.webp" width="440" height="${Math.round(440 * a.ratio)}" alt="${esc(fmt(c.planAlt, { n: a.id, floor: a.floor }))}" loading="lazy" decoding="async">`
     : `<span class="apt-card__noplan">${esc(t.modal.noPlan)}</span>`;
-  return `<li class="apt-card${a.sold ? ' apt-card--sold' : ''}" data-apt="${a.id}" data-rooms="${a.rooms}" data-floor="${a.floor}" data-area="${a.area}"${a.sold ? ' data-sold' : ''}>
+  return `<li class="apt-card${a.sold ? ' apt-card--sold' : ''}${a.reserved ? ' apt-card--reserved' : ''}" data-apt="${a.id}" data-rooms="${a.rooms}" data-floor="${a.floor}" data-area="${a.area}"${a.sold ? ' data-sold' : ''}${a.reserved ? ' data-reserved' : ''}>
   <article>
     <button class="apt-card__plan" type="button" data-open-apt="${a.id}" aria-label="${esc(title)} — ${esc(c.details)}">${img}</button>
     <button class="apt-card__cmp" type="button" data-compare="${a.id}" aria-pressed="false" aria-label="${esc(t.compare.addLong)}: ${esc(title)}"><span aria-hidden="true">${ICON.plus}</span><span class="apt-card__cmp-label">${esc(t.compare.add)}</span></button>
@@ -498,7 +513,7 @@ function aptCard(a, t, lang, i) {
         <div><dt>${esc(c.summer)}</dt><dd>${num(lang, a.summer)} ${m2[lang]}<span class="apt-card__short"> ${esc(c.summerShort)}</span></dd></div>
       </dl>
       <div class="apt-card__actions">
-        ${a.sold ? `<p class="apt-card__status">${esc(c.sold)}</p>` : `<a class="btn btn--primary btn--sm" href="#contact" data-request-apt="${a.id}">${esc(c.priceCta)}</a>`}
+        ${a.sold ? `<p class="apt-card__status">${esc(c.sold)}</p>` : a.reserved ? `<p class="apt-card__status apt-card__status--reserved">${esc(c.reserved)}</p>` : `<a class="btn btn--primary btn--sm" href="#contact" data-request-apt="${a.id}">${esc(c.priceCta)}</a>`}
         <button class="btn btn--text btn--sm" type="button" data-open-apt="${a.id}">${esc(c.details)}</button>
       </div>
     </div>
@@ -793,6 +808,7 @@ function aptDialog(t) {
       <div class="apt-dialog__side">
         <p class="apt-dialog__area"><span data-apt-area></span></p>
         <p class="apt-dialog__sold" data-apt-sold hidden><span class="apt-card__status">${esc(t.catalog.sold)}</span> ${esc(m.soldNote)}</p>
+        <p class="apt-dialog__sold" data-apt-reserved hidden><span class="apt-card__status apt-card__status--reserved">${esc(t.catalog.reserved)}</span> ${esc(m.reservedNote)}</p>
         <h3 class="sr-only">${esc(m.specs)}</h3>
         <dl class="specs" data-apt-specs></dl>
         <div class="apt-dialog__actions">
@@ -853,7 +869,7 @@ function clientData(lang, t) {
     config: { analytics: config.analytics, phone: config.contacts.phoneDisplay, api: '/api/lead' },
     pdf: !PREVIEW,
     t: {
-      catalog: { shown: t.catalog.shown, found: t.catalog.found, floorShort: t.catalog.floorShort, roomsLabel: t.catalog.roomsLabel, total: t.catalog.total, interior: t.catalog.interior, summer: t.catalog.summer, summerHint: t.catalog.summerHint, planAlt: t.catalog.planAlt, apartment: t.catalog.apartment, no: t.catalog.no, block: t.catalog.block, floor: t.catalog.floor, rooms: t.catalog.rooms, areaBands: t.catalog.areaBands, showN: t.catalog.showN, countShort: t.catalog.countShort, removeFilter: t.catalog.removeFilter, sold: t.catalog.sold },
+      catalog: { shown: t.catalog.shown, found: t.catalog.found, floorShort: t.catalog.floorShort, roomsLabel: t.catalog.roomsLabel, total: t.catalog.total, interior: t.catalog.interior, summer: t.catalog.summer, summerHint: t.catalog.summerHint, planAlt: t.catalog.planAlt, apartment: t.catalog.apartment, no: t.catalog.no, block: t.catalog.block, floor: t.catalog.floor, rooms: t.catalog.rooms, areaBands: t.catalog.areaBands, showN: t.catalog.showN, countShort: t.catalog.countShort, removeFilter: t.catalog.removeFilter, sold: t.catalog.sold, reserved: t.catalog.reserved },
       modal: { title: t.modal.title, subtitle: t.modal.subtitle, alt3d: t.modal.alt3d, request: t.modal.request, soldCta: t.modal.soldCta, pdf: t.modal.pdf },
       compare: t.compare,
       picker: { floorLabel: t.picker.floorLabel, floorCount: t.picker.floorCount, planAlt: t.picker.planAlt },
@@ -863,7 +879,7 @@ function clientData(lang, t) {
       nav: { themeToLight: t.nav.themeToLight, themeToDark: t.nav.themeToDark },
       net: t.net,
     },
-    apartments: apartments.map((a) => [a.id, a.floor, a.rooms, a.area, a.inner, a.summer, a.plan ? 1 : 0, a.ratio, floormap.apartments[a.id].pos, floormap.apartments[a.id].t3d || 0, a.sold ? 1 : 0, floormap.apartments[a.id].mir ? 1 : 0]),
+    apartments: apartments.map((a) => [a.id, a.floor, a.rooms, a.area, a.inner, a.summer, a.plan ? 1 : 0, a.ratio, floormap.apartments[a.id].pos, floormap.apartments[a.id].t3d || 0, a.sold ? 1 : 0, floormap.apartments[a.id].mir ? 1 : 0, a.reserved ? 1 : 0]),
     floormap: { w: floormap.w, h: floormap.h, shapes: floormap.shapes, renders: floormap.renders },
   };
   return `<script id="ipr-data" type="application/json">${JSON.stringify(js).replace(/</g, '\\u003c')}</script>`;

@@ -960,6 +960,17 @@ select:hover, input:hover, textarea:hover { border-color: var(--fg-muted); }
 .chip-btn--sold b { font-weight: 500; text-decoration: line-through; text-decoration-thickness: 1px; }
 .pk3d .pk-apt--sold polygon, .picker__plan .pk-apt--sold polygon { fill: #14120f; fill-opacity: 0.62; stroke: #fffaf0; stroke-opacity: 0.25; }
 .pk3d .pk-apt--sold:hover polygon, .pk3d .pk-apt--sold:focus-visible polygon { fill-opacity: 0.72; }
+/* reserved apartments: still visible, marked with a warm amber tone */
+.apt-card__status--reserved { color: var(--accent); border-color: var(--accent); }
+.apt-card--reserved .apt-card__plan img { opacity: 0.62; }
+.apt-card--reserved .apt-card__actions { min-height: 36px; }
+.pk-apt--reserved polygon { fill: #c98f4a; fill-opacity: 0.5; stroke-opacity: 0.55; }
+.pk-apt--reserved:hover polygon, .pk-apt--reserved:focus-visible polygon { fill: #c98f4a; fill-opacity: 0.7; }
+.pk3d .pk-apt--reserved polygon, .picker__plan .pk-apt--reserved polygon { fill: #c98f4a; fill-opacity: 0.5; stroke: #fffaf0; stroke-opacity: 0.45; }
+.pk3d .pk-apt--reserved:hover polygon, .pk3d .pk-apt--reserved:focus-visible polygon, .picker__plan .pk-apt--reserved:hover polygon, .picker__plan .pk-apt--reserved:focus-visible polygon { fill-opacity: 0.68; }
+.pk-apt--reserved .pk-apt__tag circle { stroke: rgba(255, 250, 240, 0.55); }
+.chip-btn--reserved { border-color: var(--accent); color: var(--accent); }
+.chip-btn--reserved b { font-weight: 600; }
 
 /* =====================================================================
    Presentation layer — quiet luxury (Oct 2026)
@@ -1292,6 +1303,7 @@ body.is-leaving .chooser__inner { opacity: 0; transform: scale(0.98); transition
 .pk-legend__dot { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line-strong); }
 .pk-legend__dot--free { background: rgba(214, 189, 146, 0.35); }
 .pk-legend__dot--sold { background: #14120f; opacity: 0.7; }
+.pk-legend__dot--reserved { background: #c98f4a; opacity: 0.85; }
 
 /* ---------- compare ---------- */
 .apt-card article { position: relative; }
@@ -1336,6 +1348,7 @@ body.is-leaving .chooser__inner { opacity: 0; transform: scale(0.98); transition
   .pkflat .pk-apt:active polygon { fill-opacity: 0.55; }
   .pkflat .pk-apt__tag text { font-size: 44px; }
   .pkflat .pk-apt--sold polygon { fill: #14120f; fill-opacity: 0.6; stroke-opacity: 0.3; }
+  .pkflat .pk-apt--reserved polygon { fill: #c98f4a; fill-opacity: 0.55; stroke-opacity: 0.6; }
 }
 /* desktop 3D: lift the scene less so the top floors never leave the frame */
 /* desktop 3D: the block is seen straight from the front (no turn); the stage height follows the floor (site.js size3d) */
